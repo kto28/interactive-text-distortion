@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Text Distortion</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #0a0a14;
+      color: #fff;
+      font-family: monospace;
+    }
+    #canvas-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .info {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      font-size: 14px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div class="info">
+    Move mouse to distort · Click to reset
+  </div>
+  <script>
+    let particles = [];
+    let mouseX = 0, mouseY = 0;
+    const textStr = "INTERACTIVE";
+    const fontSize = 120;
+    const particleSpacing = 6;
+    const forceRadius = 150;
+    const springStrength = 0.05;
+    const damping = 0.85;
+
+    class Particle {
+      constructor(x, y) {
+        this.origX = x;
+        this.origY = y;
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.radius = 2;
+      }
+
+      update() {
+        const dx = mouseX - this.x;
+        const dy = mouseY - this.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        // mouse repulsion
+        if (dist < forceRadius && dist > 0) {
+          const force = (forceRadius - dist) / forceRadius;
+          const angle = Math.atan2(dy, dx);
+          this.vx -= Math.cos(angle) * force * 2;
+          this.vy -= Math.sin(angle) * force * 2;
+        }
+
+        // spring back to original position
+        this.vx += (this.origX - this.x) * springStrength;
+        this.vy += (this.origY - this.y) * springStrength;
+
+        // damping
+        this.vx *= damping;
+        this.vy *= damping;
+
+        this.x += this.vx;
+        this.y += this.vy;
+      }
+
+      draw() {
+        ellipse(this.x, this.y, this.radius * 2);
+      }
+    }
+
+    function setup() {
+      const canvas = createCanvas(windowWidth, windowHeight);
+      canvas.parent('canvas-container');
+      noStroke();
+      fill(255, 200, 100);
+
+      // create text particles
+      textSize(fontSize);
+      textAlign(CENTER, CENTER);
+      const points = [];
+      const w = textWidth(textStr);
+      const h = fontSize * 1.2;
+      const x0 = width / 2 - w / 2;
+      const y0 = height / 2 - h / 2;
+
+      // sample text pixels
+      const pg = createGraphics(w, h);
+      pg.textSize(fontSize);
+      pg.textAlign(LEFT, TOP);
+      pg.fill(255);
+      pg.noStroke();
+      pg.text(textStr, 0, 0);
+      pg.loadPixels();
+
+      for (let y = 0; y < h; y += particleSpacing) {
+        for (let x = 0; x < w; x += particleSpacing) {
+          const idx = (y * w + x) * 4;
+          if (pg.pixels[idx] > 128) {
+            particles.push(new Particle(x0 + x, y0 + y));
+          }
+        }
+      }
+    }
+
+    function draw() {
+      background(10, 10, 20, 20); // slight trail effect
+
+      // update and draw particles
+      particles.forEach(p => {
+        p.update();
+        p.draw();
+      });
+
+      // draw connecting lines
+      stroke(255, 100, 150, 80);
+      strokeWeight(1);
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const p1 = particles[i];
+          const p2 = particles[j];
+          const d = dist(p1.x, p1.y, p2.x, p2.y);
+          if (d < 25) {
+            line(p1.x, p1.y, p2.x, p2.y);
+          }
+        }
+      }
+
+      // mouse influence visual
+      noFill();
+      stroke(255, 255, 255, 30);
+      strokeWeight(1);
+      ellipse(mouseX, mouseY, forceRadius * 2);
+    }
+
+    function mouseMoved() {
+      mouseX = mouseX;
+      mouseY = mouseY;
+    }
+
+    function mouseDragged() {
+      mouseX = mouseX;
+      mouseY = mouseY;
+    }
+
+    function mousePressed() {
+      // reset particles on click
+      particles.forEach(p => {
+        p.x = p.origX;
+        p.y = p.origY;
+        p.vx = p.vy = 0;
+      });
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+      // reposition particles proportionally (simplistic)
+      const scaleX = width / (width - 1);
+      const scaleY = height / (height - 1);
+      particles.forEach(p => {
+        p.origX *= scaleX;
+        p.origY *= scaleY;
+        p.x = p.origX;
+        p.y = p.origY;
+      });
+    }
+
+    // p5.js built‑in mouse tracking
+    function updateMouse() {
+      mouseX = mouseX;
+      mouseY = mouseY;
+    }
+  </script>
+</body>
+</html>
